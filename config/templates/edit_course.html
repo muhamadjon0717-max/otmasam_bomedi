@@ -1,0 +1,12 @@
+
+<h1>Изменить курс</h1>
+
+<form method="POST">
+    {% csrf_token %}
+
+    <input type="text" name="name" value="{{ course.name }}" required>
+
+    <textarea name="description" required>{{ course.description }}</textarea>
+
+    <button type="submit">Сохранить</button>
+</form>
