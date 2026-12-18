@@ -11,64 +11,73 @@ from .models import Course, Student, Enrollment
 from .forms import RegisterForm, AddStudentForm
 
 
-# ВХОД
+# Главная страница
+def start(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+    return redirect('register')
+
+
+# Вход
 def user_login(request):
     if request.user.is_authenticated:
         return redirect('home')
 
-    if request.method == 'POST':
-        form = AuthenticationForm(request, data=request.POST)
+    form = AuthenticationForm(request, data=request.POST or None)
 
+    if request.method == 'POST':
         if form.is_valid():
-            login(request, form.get_user())
+            user = form.get_user()
+            login(request, user)
+            messages.success(request, 'Ты успешно вошёл!')
             return redirect('home')
-    else:
-        form = AuthenticationForm()
 
     return render(request, 'login.html', {'form': form})
 
 
-# РЕГИСТРАЦИЯ
+# Регистрация
 def register(request):
     if request.user.is_authenticated:
         return redirect('home')
 
-    if request.method == 'POST':
-        form = RegisterForm(request.POST)
+    form = RegisterForm(request.POST or None)
 
+    if request.method == 'POST':
         if form.is_valid():
             user = form.save()
             Student.objects.create(user=user)
             login(request, user)
-            messages.success(request, 'Регистрация успешна!')
+            messages.success(request, 'Регистрация прошла успешно!')
             return redirect('home')
-    else:
-        form = RegisterForm()
 
     return render(request, 'register.html', {'form': form})
 
 
-# ВЫХОД
-@login_required(login_url='login')
+# Выход
+@login_required
 @require_POST
 def user_logout(request):
     logout(request)
     return redirect('login')
 
 
-# ГЛАВНАЯ
+# Главная страница после входа
+@login_required(login_url='login')
 def home(request):
-    if not request.user.is_authenticated:
-        return redirect('register')
-
     courses = Course.objects.all()
-    return render(request, 'home.html', {'courses': courses})
+    students = Student.objects.select_related('user').all()
+
+    return render(request, 'home.html', {
+        'courses': courses,
+        'students': students
+    })
 
 
-# СТРАНИЦА КУРСА
+# Информация о курсе
 @login_required(login_url='login')
 def course_detail(request, id):
     course = get_object_or_404(Course, id=id)
+
     enrollments = Enrollment.objects.filter(
         course=course
     ).select_related('student__user')
@@ -79,126 +88,135 @@ def course_detail(request, id):
     })
 
 
-# ЗАПИСЬ НА КУРС
+# Запись на курс
 @login_required(login_url='login')
 @require_POST
 def enroll_course(request, id):
+    course = get_object_or_404(Course, id=id)
+
     if request.user.is_staff:
         return redirect('course_detail', id=id)
 
-    course = get_object_or_404(Course, id=id)
-    student = get_object_or_404(Student, user=request.user)
+    student, created = Student.objects.get_or_create(
+        user=request.user
+    )
 
-    Enrollment.objects.get_or_create(
+    enrollment, created = Enrollment.objects.get_or_create(
         student=student,
         course=course
     )
 
-    messages.success(request, 'Вы записались на курс!')
+    if created:
+        messages.success(request, 'Ты записался на курс!')
+    else:
+        messages.info(request, 'Ты уже записан на этот курс.')
+
     return redirect('home')
 
 
-# ДОБАВИТЬ КУРС
-@staff_member_required(login_url='login')
+# Добавить курс — только администратор
+@staff_member_required
 def add_course(request):
     if request.method == 'POST':
-        name = request.POST.get('name', '').strip()
-        description = request.POST.get('description', '').strip()
+        name = request.POST.get('name')
+        description = request.POST.get('description')
 
         if name and description:
             Course.objects.create(
                 name=name,
                 description=description
             )
+
             messages.success(request, 'Курс добавлен!')
             return redirect('home')
-
-        messages.error(request, 'Заполни все поля!')
 
     return render(request, 'add_course.html')
 
 
-# ИЗМЕНИТЬ КУРС
-@staff_member_required(login_url='login')
+# Изменить курс — только администратор
+@staff_member_required
 def edit_course(request, id):
     course = get_object_or_404(Course, id=id)
 
     if request.method == 'POST':
-        name = request.POST.get('name', '').strip()
-        description = request.POST.get('description', '').strip()
+        name = request.POST.get('name')
+        description = request.POST.get('description')
 
         if name and description:
             course.name = name
             course.description = description
             course.save()
+
             messages.success(request, 'Курс изменён!')
             return redirect('home')
 
-        messages.error(request, 'Заполни все поля!')
+    return render(request, 'edit_course.html', {
+        'course': course
+    })
 
-    return render(request, 'edit_course.html', {'course': course})
 
-
-# УДАЛИТЬ КУРС
-@staff_member_required(login_url='login')
+# Удалить курс — только администратор
+@staff_member_required
 @require_POST
 def delete_course(request, id):
     course = get_object_or_404(Course, id=id)
     course.delete()
+
     messages.success(request, 'Курс удалён!')
     return redirect('home')
 
 
-# ДОБАВИТЬ УЧЕНИКА
-@staff_member_required(login_url='login')
+# Добавить студента — только администратор
+@staff_member_required
 def add_student(request):
-    if request.method == 'POST':
-        form = AddStudentForm(request.POST)
+    form = AddStudentForm(request.POST or None)
 
+    if request.method == 'POST':
         if form.is_valid():
-            course = form.cleaned_data['course']
             user = form.save()
+
             student = Student.objects.create(user=user)
+            course = form.cleaned_data['course']
 
             Enrollment.objects.create(
                 student=student,
                 course=course
             )
 
-            messages.success(request, 'Ученик добавлен!')
+            messages.success(request, 'Студент добавлен!')
             return redirect('home')
-    else:
-        form = AddStudentForm()
 
-    return render(request, 'add_student.html', {'form': form})
+    return render(request, 'add_student.html', {
+        'form': form
+    })
 
 
-# ИЗМЕНИТЬ УЧЕНИКА
-@staff_member_required(login_url='login')
+# Изменить студента — только администратор
+@staff_member_required
 def edit_student(request, id):
     student = get_object_or_404(Student, id=id)
 
     if request.method == 'POST':
-        username = request.POST.get('username', '').strip()
+        username = request.POST.get('username')
 
         if username:
             student.user.username = username
             student.user.save()
-            messages.success(request, 'Ученик изменён!')
-            return redirect('home')
 
-        messages.error(request, 'Введи имя ученика!')
+            messages.success(request, 'Студент изменён!')
+            return redirect('home')
 
     return render(request, 'edit_student.html', {
         'student': student
     })
 
 
-# УДАЛИТЬ УЧЕНИКА
-@staff_member_required(login_url='login')
+# Удалить студента — только администратор
+@staff_member_required
 @require_POST
 def delete_student(request, id):
     student = get_object_or_404(Student, id=id)
     student.user.delete()
-    messages.success(request, 'Ученик удалён!')
+
+    messages.success(request, 'Студент удалён!')
     return redirect('home')

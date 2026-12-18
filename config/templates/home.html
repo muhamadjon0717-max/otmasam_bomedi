@@ -1,74 +1,307 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IT Academy</title>
+
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             background: #101827;
             color: white;
-            font-family: Arial;
+            font-family: Arial, sans-serif;
             margin: 0;
-            padding: 30px;
+            padding: 0;
         }
-        h1 { text-align: center; font-size: 40px; }
-        .courses {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-            gap: 25px;
-            max-width: 1100px;
+
+        header {
+            background: #172338;
+            padding: 22px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        header h2 {
+            color: #60a5fa;
+            margin: 0;
+        }
+
+        .top-menu {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .container {
+            width: 86%;
             margin: 40px auto;
         }
-        .card {
-            background: #1e293b;
-            padding: 25px;
-            border-radius: 15px;
+
+        h1 {
             text-align: center;
+            color: #60a5fa;
         }
-        .card img {
-            width: 100%;
-            height: 150px;
-            object-fit: cover;
-            border-radius: 10px;
+
+        .subtitle {
+            text-align: center;
+            color: #aab7ca;
+            margin-bottom: 35px;
         }
-        a {
-            color: white;
-            text-decoration: none;
+
+        .admin-panel {
+            background: #172338;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
         }
+
+        .admin-panel h3 {
+            color: #60a5fa;
+            margin-top: 0;
+        }
+
+        .courses {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 22px;
+        }
+
+        .card {
+            background: #172338;
+            padding: 24px;
+            border-radius: 14px;
+            border: 1px solid #263954;
+        }
+
+        .card h2 {
+            color: #60a5fa;
+        }
+
+        .card p {
+            color: #c4cede;
+            line-height: 1.6;
+        }
+
         .btn {
             display: inline-block;
             background: #2563eb;
-            padding: 12px 20px;
+            color: white;
+            border: none;
+            padding: 11px 16px;
             border-radius: 8px;
-            margin-top: 15px;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px 3px;
+        }
+
+        .btn:hover {
+            background: #1d4ed8;
+        }
+
+        .delete-btn {
+            background: #dc2626;
+        }
+
+        .delete-btn:hover {
+            background: #b91c1c;
+        }
+
+        .edit-btn {
+            background: #d97706;
+        }
+
+        .edit-btn:hover {
+            background: #b45309;
+        }
+
+        .logout-btn {
+            background: #dc2626;
+        }
+
+        .students {
+            margin-top: 45px;
+        }
+
+        .student-card {
+            background: #172338;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+        }
+
+        .empty {
+            color: #aab7ca;
+            text-align: center;
+            padding: 25px;
+        }
+
+        .messages {
+            background: #173d32;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
         }
     </style>
 </head>
+
 <body>
 
-<h1>IT ACADEMY</h1>
-<p style="text-align:center">Choose your direction</p>
+<header>
+    <h2>IT ACADEMY</h2>
 
-<div class="courses">
-    {% for course in courses %}
-    <div class="card">
+    <div class="top-menu">
+        <span>👤 {{ request.user.username }}</span>
 
-        {% if course.image %}
-        <img src="{{ course.image }}">
+        {% if request.user.is_staff %}
+            <span style="color:#4ade80;">ADMIN</span>
+        {% else %}
+            <span style="color:#60a5fa;">STUDENT</span>
         {% endif %}
 
-        <h2>{{ course.name }}</h2>
-        <p>{{ course.description }}</p>
+        <form method="POST" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="btn logout-btn" type="submit">
+                Выйти
+            </button>
+        </form>
+    </div>
+</header>
 
-        <a class="btn" href="{% url 'course_detail' course.id %}">
-            Open course
-        </a>
+<div class="container">
+
+    <h1>Welcome to IT Academy</h1>
+    <p class="subtitle">Выбери своё направление обучения</p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="messages">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Панель администратора -->
+    {% if request.user.is_staff %}
+
+        <div class="admin-panel">
+            <h3>⚙ Панель администратора</h3>
+
+            <a href="{% url 'add_course' %}" class="btn">
+                ➕ Добавить курс
+            </a>
+
+            <a href="{% url 'add_student' %}" class="btn">
+                ➕ Добавить студента
+            </a>
+        </div>
+
+    {% endif %}
+
+    <!-- Курсы -->
+    <h2>Наши курсы</h2>
+
+    <div class="courses">
+
+        {% for course in courses %}
+
+            <div class="card">
+
+                <h2>{{ course.name }}</h2>
+
+                <p>{{ course.description }}</p>
+
+                <a href="{% url 'course_detail' course.id %}" class="btn">
+                    Подробнее
+                </a>
+
+                {% if request.user.is_staff %}
+
+                    <a href="{% url 'edit_course' course.id %}"
+                       class="btn edit-btn">
+                        ✏ Изменить
+                    </a>
+
+                    <form method="POST"
+                          action="{% url 'delete_course' course.id %}"
+                          onsubmit="return confirm('Удалить этот курс?');">
+                        {% csrf_token %}
+
+                        <button type="submit" class="btn delete-btn">
+                            🗑 Удалить
+                        </button>
+                    </form>
+
+                {% else %}
+
+                    <form method="POST"
+                          action="{% url 'enroll_course' course.id %}">
+                        {% csrf_token %}
+
+                        <button type="submit" class="btn">
+                            Записаться на курс
+                        </button>
+                    </form>
+
+                {% endif %}
+
+            </div>
+
+        {% empty %}
+
+            <p class="empty">Пока курсов нет.</p>
+
+        {% endfor %}
 
     </div>
-    {% empty %}
-    <h2>No courses yet</h2>
-    {% endfor %}
+
+    <!-- Студенты -->
+    {% if request.user.is_staff %}
+
+        <div class="students">
+
+            <h2>👨‍🎓 Список студентов</h2>
+
+            {% for student in students %}
+
+                <div class="student-card">
+
+                    <strong>{{ student.user.username }}</strong>
+
+                    <a href="{% url 'edit_student' student.id %}"
+                       class="btn edit-btn">
+                        Изменить
+                    </a>
+
+                    <form method="POST"
+                          action="{% url 'delete_student' student.id %}"
+                          style="display:inline;"
+                          onsubmit="return confirm('Удалить студента?');">
+                        {% csrf_token %}
+
+                        <button type="submit" class="btn delete-btn">
+                            Удалить
+                        </button>
+                    </form>
+
+                </div>
+
+            {% empty %}
+
+                <p class="empty">Студентов пока нет.</p>
+
+            {% endfor %}
+
+        </div>
+
+    {% endif %}
+
 </div>
 
 </body>
